@@ -262,14 +262,35 @@ namespace Restoran.Testler
                 s.Personeller.Giris(p("Garson"), "1111");
             });
 
+            Test("Gün sonu: ilk adisyondan önceki gider de hesaba girer", s =>
+            {
+                s.Kasa.GiderEkle(new Gider { Kategori = "Market", Tutar = 100 });
+                _saat = _saat.AddHours(2);
+                var a = Masa(s, "Salon 1");
+                s.Adisyonlar.KalemEkle(a, U(s, "Kola"));
+                s.Adisyonlar.OdemeAl(a, OdemeTuru.Nakit, 80);
+                _saat = _saat.AddMinutes(1);
+                var g = s.Kasa.GunSonuAl(500, 480);
+                Esit(100m, g.GiderNakit);
+                Esit(480m, g.BeklenenNakit);
+                Esit(0m, g.Fark);
+            });
+
             Test("Yedek: kopya açılır ve veriyi taşır", s =>
             {
                 var a = Masa(s, "Salon 1");
                 s.Adisyonlar.KalemEkle(a, U(s, "Kola"));
-                var yedek = Path.Combine(Path.GetTempPath(), "restoran-yedek.db");
-                s.Ayarlar.Yedekle(yedek);
-                var y = new Sistem(() => Baglanti(yedek));
-                Esit(80m, y.Adisyonlar.Getir(a).Toplam);
+                var yedek = Path.Combine(Path.GetTempPath(), "restoran-yedek-" + Guid.NewGuid().ToString("N") + ".db");
+                try
+                {
+                    s.Ayarlar.Yedekle(yedek);
+                    var y = new Sistem(() => Baglanti(yedek));
+                    Esit(80m, y.Adisyonlar.Getir(a).Toplam);
+                }
+                finally
+                {
+                    foreach (var ek in new[] { "", "-wal", "-shm" }) try { File.Delete(yedek + ek); } catch (IOException) { }
+                }
             });
 
             Console.WriteLine();

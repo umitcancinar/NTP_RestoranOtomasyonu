@@ -23,7 +23,7 @@ namespace Restoran.Core.Servisler
             _s.Iste(Izin.RaporGor);
             return _s.Vt.Oku(o => o.Tek<GunlukOzet>(
                 @"SELECT COALESCE(SUM(a.toplam), 0) AS ciro, COUNT(*) AS adisyon_sayisi, COALESCE(SUM(a.indirim), 0) AS indirim,
-                    (SELECT COALESCE(SUM(k.adet * k.birim_fiyat), 0) FROM adisyon_kalem k JOIN adisyon a ON a.id = k.adisyon_id
+                    (SELECT COALESCE(SUM(CAST(ROUND(k.adet * k.birim_fiyat) AS INTEGER)), 0) FROM adisyon_kalem k JOIN adisyon a ON a.id = k.adisyon_id
                        WHERE k.ikram = 1 AND k.durum <> 9 AND " + Aralik + @") AS ikram,
                     (SELECT COALESCE(SUM(tutar), 0) FROM gider WHERE tarih >= @bas AND tarih < @bit) AS gider,
                     (SELECT COALESCE(-SUM(h.miktar * h.birim_maliyet), 0) FROM stok_hareket h

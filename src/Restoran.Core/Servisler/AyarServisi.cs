@@ -5,7 +5,7 @@ namespace Restoran.Core.Servisler
 {
     public class AyarServisi
     {
-        public const string IsletmeAdi = "isletme_adi", Adres = "adres", Telefon = "telefon", FisNotu = "fis_notu", KoyuTema = "koyu_tema";
+        public const string IsletmeAdi = "isletme_adi", Adres = "adres", Telefon = "telefon", FisNotu = "fis_notu", KoyuTema = "koyu_tema", MutfakFisi = "mutfak_fisi";
         private readonly Sistem _s;
         internal AyarServisi(Sistem s) { _s = s; }
 
