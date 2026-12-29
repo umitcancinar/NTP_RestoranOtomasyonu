@@ -25,6 +25,8 @@ namespace Restoran.UI.Formlar
         private readonly LabelControl _toplam = Arayuz.Etiket("", 18, true);
         private readonly LabelControl _detay = Arayuz.Etiket("", 9);
         private readonly List<Urun> _menu;
+        private readonly List<Kategori> _kategoriListesi;
+        private readonly Dictionary<int, Color> _kategoriRenkleri;
         private int _kategori;
 
         private AdisyonServisi A => Uygulama.S.Adisyonlar;
@@ -43,6 +45,8 @@ namespace Restoran.UI.Formlar
         {
             _id = id;
             _menu = Uygulama.S.Urunler.Listele();
+            _kategoriListesi = Uygulama.S.Urunler.Kategoriler();
+            _kategoriRenkleri = _kategoriListesi.ToDictionary(k => k.Id, k => ColorTranslator.FromHtml(k.Renk));
             Text = "Sipariş";
             WindowState = FormWindowState.Maximized;
             MinimumSize = new Size(1100, 700);
@@ -69,7 +73,7 @@ namespace Restoran.UI.Formlar
             _urunler.ShowGroupText = false;
             _urunler.ItemClick += (s, e) => UrunEkle((int)e.Item.Tag);
             KategoriEkle(new Kategori { Id = 0, Ad = "Tümü", Renk = "#64748B" });
-            foreach (var k in Uygulama.S.Urunler.Kategoriler()) KategoriEkle(k);
+            foreach (var k in _kategoriListesi) KategoriEkle(k);
             bol.Panel1.Controls.Add(_urunler);
             bol.Panel1.Controls.Add(_kategoriler);
             bol.Panel1.Controls.Add(Arayuz.Serit(_ara, Arayuz.Etiket("Adet"), _adet));
@@ -101,20 +105,29 @@ namespace Restoran.UI.Formlar
             alt.SetFlowBreak(_toplam, true);
             alt.Controls.Add(_detay);
             alt.SetFlowBreak(_detay, true);
-            alt.Controls.AddRange(new Control[]
+            var islemDugmeleri = new List<Control>
             {
-                Dugme("Adet", "duzenle", AdetDegistir), Dugme("Not", "not", NotYaz), Dugme("Satır iptal", "sil", SatirIptal), Dugme("İkram", "hediye", Ikram),
-                Dugme("İndirim", "indirim", Indirim), Dugme("Müşteri", "musteri", Musteri), Dugme("Masa taşı", "tasi", Tasi), Dugme("Birleştir", "masa", Birlestir),
+                Dugme("Adet", "duzenle", AdetDegistir), Dugme("Not", "not", NotYaz), Dugme("Satır iptal", "sil", SatirIptal)
+            };
+            if (Uygulama.S.Yetkili(Izin.IndirimVeIkram))
+            {
+                islemDugmeleri.Add(Dugme("İkram", "hediye", Ikram));
+                islemDugmeleri.Add(Dugme("İndirim", "indirim", Indirim));
+            }
+            islemDugmeleri.AddRange(new Control[]
+            {
+                Dugme("Müşteri", "musteri", Musteri), Dugme("Masa taşı", "tasi", Tasi), Dugme("Birleştir", "masa", Birlestir),
                 Dugme("Yazdır", "yazdir", () => Fis.Adisyon(_id)), Dugme("Adisyon iptal", "sil", AdisyonIptal),
                 Dugme("Servis edildi", "tamam", ServisEt)
             });
+            alt.Controls.AddRange(islemDugmeleri.ToArray());
             alt.SetFlowBreak(alt.Controls[alt.Controls.Count - 1], true);
             alt.Controls.Add(Arayuz.Dugme("Mutfağa gönder (F5)", "gonder", Gonder, Arayuz.Turuncu, 238, 56));
             if (Uygulama.S.Yetkili(Izin.OdemeAl))
                 alt.Controls.Add(Arayuz.Dugme("Ödeme al (F8)", "kasa", Odeme, Arayuz.Yesil, 238, 56));
             bol.Panel2.Controls.Add(alt);
 
-            Load += (s, e) => { bol.SplitterPosition = 540; UrunleriCiz(); Yenile(); };
+            Load += (s, e) => { bol.SplitterPosition = Math.Max(460, bol.Width - 540); UrunleriCiz(); Yenile(); };
         }
 
         private static SimpleButton Dugme(string yazi, string ikon, Action is_) => Arayuz.Dugme(yazi, ikon, is_, null, 122, 40);
@@ -127,7 +140,6 @@ namespace Restoran.UI.Formlar
 
         private void UrunleriCiz()
         {
-            var renkler = Uygulama.S.Urunler.Kategoriler().ToDictionary(k => k.Id, k => ColorTranslator.FromHtml(k.Renk));
             var tr = new System.Globalization.CultureInfo("tr-TR").CompareInfo;
             var aranan = _ara.Text.Trim();
             _urunler.BeginUpdate();
@@ -136,7 +148,7 @@ namespace Restoran.UI.Formlar
             foreach (var u in _menu.Where(u => aranan != ""
                          ? tr.IndexOf(u.Ad, aranan, System.Globalization.CompareOptions.IgnoreCase) >= 0 || u.Barkod == aranan
                          : _kategori == 0 || u.KategoriId == _kategori))
-                g.Items.Add(Karo.Oge(u.Id, renkler[u.KategoriId], u.Ad, "", $"{u.Fiyat:n2} ₺"));
+                g.Items.Add(Karo.Oge(u.Id, _kategoriRenkleri[u.KategoriId], u.Ad, "", $"{u.Fiyat:n2} ₺"));
             _urunler.Groups.Add(g);
             _urunler.EndUpdate();
         }
@@ -266,7 +278,7 @@ namespace Restoran.UI.Formlar
             var yeniler = new List<AdisyonKalem>();
             Yap(() => yeniler = A.MutfagaGonder(_id));
             var mutfaga = yeniler.Where(k => k.Durum == KalemDurum.Bekliyor).ToList();
-            if (mutfaga.Count > 0 && Uygulama.S.Ayarlar.Oku("mutfak_fisi") == "1") Fis.Mutfak(A.Getir(_id), mutfaga);
+            if (mutfaga.Count > 0 && Uygulama.S.Ayarlar.Oku(AyarServisi.MutfakFisi) == "1") Fis.Mutfak(A.Getir(_id), mutfaga);
         }
 
         /// <summary>Mutfağın hazırladığı satırları masaya götürüldü olarak işaretler.</summary>

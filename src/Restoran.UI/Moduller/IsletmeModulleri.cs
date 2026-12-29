@@ -75,7 +75,7 @@ namespace Restoran.UI.Moduller
             Controls.Add(TarihSeridi(7,
                 Arayuz.Dugme("Fişi göster", "yazdir", () => { var a = _tablo.GetFocusedRow() as Adisyon; if (a != null) Fis.Adisyon(a.Id); }),
                 Arayuz.Dugme("Excel'e aktar", "excel", () => Arayuz.ExcelAktar(_tablo, "Adisyonlar"))));
-            Load += (s, e) => bol.SplitterPosition = 460;
+            Load += (s, e) => bol.SplitterPosition = Math.Max(520, bol.Width - 460);
         }
 
         public override void Yenile() => _tablo.GridControl.DataSource = Uygulama.S.Adisyonlar.Gecmis(Bas, Bit);
@@ -184,7 +184,8 @@ namespace Restoran.UI.Moduller
             _tablo.DoubleClick += (s, e) => Duzenle(Secili);
             Controls.Add(Arayuz.Serit(
                 Arayuz.Dugme("Yeni rezervasyon", "ekle", () => Duzenle(new Rezervasyon { Tarih = DateTime.Now.Date.AddHours(DateTime.Now.Hour + 2) }), Arayuz.Mavi, 180),
-                Arayuz.Dugme("Düzenle", "duzenle", () => Duzenle(Secili)), Arayuz.Dugme("Geldi", "tamam", () => Durum(RezervasyonDurum.Geldi), null, 100),
+                Arayuz.Dugme("Düzenle", "duzenle", () => Duzenle(Secili)), Arayuz.Dugme("Bekliyor", "yenile", () => Durum(RezervasyonDurum.Bekliyor), null, 110),
+                Arayuz.Dugme("Geldi", "tamam", () => Durum(RezervasyonDurum.Geldi), null, 100),
                 Arayuz.Dugme("Gelmedi", null, () => Durum(RezervasyonDurum.Gelmedi), null, 100), Arayuz.Dugme("İptal", "sil", () => Durum(RezervasyonDurum.Iptal), null, 100)));
         }
 
