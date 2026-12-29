@@ -1,12 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.Drawing;
+using System.ComponentModel;
 using System.Linq;
 using System.Windows.Forms;
-using DevExpress.XtraBars.Alerter;
 using DevExpress.XtraBars.FluentDesignSystem;
 using DevExpress.XtraBars.Navigation;
-using DevExpress.XtraEditors;
 using Restoran.Core.Modeller;
 using Restoran.Core.Servisler;
 using Restoran.UI.Araclar;
@@ -18,14 +16,10 @@ namespace Restoran.UI.Formlar
     /// Ana pencere: DevExpress FluentDesignForm. Solda AccordionControl menü, sağda seçilen modül.
     /// Kullanıcının yetkisi olmayan modül menüye hiç eklenmez.
     /// </summary>
-    internal class AnaForm : FluentDesignForm
+    internal partial class AnaForm : FluentDesignForm
     {
-        private readonly FluentDesignFormContainer _icerik = new FluentDesignFormContainer { Dock = DockStyle.Fill };
-        private readonly AccordionControl _menu = new AccordionControl { Dock = DockStyle.Left, Width = 250 };
-        private readonly FluentDesignFormControl _baslik = new FluentDesignFormControl { Dock = DockStyle.Top };
         private readonly Dictionary<string, Modul> _moduller = new Dictionary<string, Modul>();
-        private readonly Timer _zamanlayici = new Timer { Interval = 5000 };
-        private readonly AlertControl _bildirim = new AlertControl();
+        private readonly Dictionary<string, Func<Modul>> _uretici = new Dictionary<string, Func<Modul>>();
         private HashSet<int> _hazirlar;
         private Modul _acik;
         private AccordionControlElement _ilk;
@@ -34,23 +28,25 @@ namespace Restoran.UI.Formlar
 
         public AnaForm()
         {
+            InitializeComponent();
+            if (LicenseManager.UsageMode == LicenseUsageMode.Designtime) return;
+
             var s = Uygulama.S;
             Text = s.Ayarlar.Oku(AyarServisi.IsletmeAdi, "Restoran Otomasyonu") + "  |  " + s.Aktif.Ad + " (" + Arayuz.Yazi(s.Aktif.Rol) + ")";
-            Size = new Size(1366, 820);
-            MinimumSize = new Size(1100, 700);
-            StartPosition = FormStartPosition.CenterScreen;
-            WindowState = FormWindowState.Maximized;
+            MenuyuOlustur();
 
-            _baslik.FluentDesignForm = this;
-            _menu.ViewType = AccordionControlViewType.HamburgerMenu;
-            _menu.AllowItemSelection = true;
-            Controls.Add(_icerik);
-            Controls.Add(_menu);
-            Controls.Add(_baslik);
-            ControlContainer = _icerik;
-            FluentDesignFormControl = _baslik;
-            NavigationControl = _menu;
+            if (_ilk != null)
+            {
+                _menu.SelectedElement = _ilk;
+                Load += (a, b) => Ac(_ilk.Text);
+            }
 
+            _zamanlayici.Tick += (a, b) => Tazele();
+            _zamanlayici.Start();
+        }
+
+        private void MenuyuOlustur()
+        {
             var servis = Grup("Servis");
             Oge(servis, "Masalar", "masa", Izin.SiparisAl, () => new MasalarModulu());
             Oge(servis, "Paket ve gel-al", "paket", Izin.SiparisAl, () => new PaketModulu());
@@ -72,19 +68,10 @@ namespace Restoran.UI.Formlar
             cikis.ImageOptions.SvgImage = Ikonlar.Al("cikis");
             cikis.Click += (a, b) => { OturumKapatildi = true; Close(); };
             _menu.Elements.Add(cikis);
-
-            _menu.SelectedElement = _ilk;
-            Load += (a, b) => Ac(_ilk.Text);
-
-            _zamanlayici.Tick += (a, b) => Tazele();
-            _zamanlayici.Start();
-            FormClosed += (a, b) => _zamanlayici.Dispose();
         }
 
         private static AccordionControlElement Grup(string ad) =>
             new AccordionControlElement { Text = ad, Style = ElementStyle.Group, Expanded = true };
-
-        private readonly Dictionary<string, Func<Modul>> _uretici = new Dictionary<string, Func<Modul>>();
 
         private void Oge(AccordionControlElement grup, string ad, string ikon, Izin izin, Func<Modul> uret)
         {
