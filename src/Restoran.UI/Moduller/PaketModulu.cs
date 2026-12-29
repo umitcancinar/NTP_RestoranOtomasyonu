@@ -1,7 +1,9 @@
 using System;
 using System.Linq;
+using DevExpress.Utils;
 using DevExpress.XtraGrid.Views.Grid;
 using Restoran.Core.Modeller;
+using Restoran.Core.Servisler;
 using Restoran.UI.Araclar;
 using Restoran.UI.Formlar;
 
@@ -10,6 +12,7 @@ namespace Restoran.UI.Moduller
     internal class PaketModulu : Modul
     {
         private readonly GridView _tablo;
+        private string _sonHal;
         public override bool Canli => true;
         private Adisyon Secili => _tablo.GetFocusedRow() as Adisyon;
 
@@ -34,33 +37,50 @@ namespace Restoran.UI.Moduller
 
         public override void Yenile()
         {
-            var satir = _tablo.FocusedRowHandle;
-            _tablo.GridControl.DataSource = Uygulama.S.Adisyonlar.AktifPaketler();
-            _tablo.FocusedRowHandle = satir;
+            var liste = Uygulama.S.Adisyonlar.AktifPaketler();
+            // Veri değişmediyse DataSource yenilenmez; arama ve sıralama bozulmaz.
+            var hal = string.Join("|", liste.Select(a => $"{a.Id}:{a.Durum}:{a.PaketDurum}:{a.Kurye}:{a.Toplam}:{a.Odenen}:{a.MusteriAd}"));
+            if (hal == _sonHal) return;
+            _sonHal = hal;
+            var seciliId = Secili?.Id;
+            _tablo.GridControl.DataSource = liste;
+            if (seciliId.HasValue)
+                for (var i = 0; i < _tablo.DataRowCount; i++)
+                    if ((_tablo.GetRow(i) as Adisyon)?.Id == seciliId.Value) { _tablo.FocusedRowHandle = i; break; }
         }
 
         private void YeniPaket()
         {
             var id = 0;
+            var musteriler = Uygulama.S.Musteriler.Listele();
             using (var f = new KayitFormu("Paket siparişi"))
             {
-                var m = f.Secim("Kayıtlı müşteri", Uygulama.S.Musteriler.Listele(), null);
+                var m = f.Secim("Kayıtlı müşteri", musteriler, null);
+                m.Properties.AllowNullInput = DefaultBoolean.True;
                 var ad = f.Metin("ya da yeni müşteri adı", "");
                 var tel = f.Metin("Telefon", "");
                 var adres = f.UzunMetin("Adres", "");
                 var not = f.Metin("Sipariş notu", "");
                 m.EditValueChanged += (s, e) =>
                 {
-                    var secilen = Uygulama.S.Musteriler.Listele().FirstOrDefault(x => x.Id == KayitFormu.Id(m));
-                    if (secilen == null) return;
+                    var secilen = musteriler.FirstOrDefault(x => x.Id == KayitFormu.Id(m));
+                    if (secilen == null) { ad.Text = ""; tel.Text = ""; adres.Text = ""; return; }
                     ad.Text = secilen.Ad; tel.Text = secilen.Telefon; adres.Text = secilen.Adres;
                 };
                 if (!f.Ac(() =>
                 {
-                    // Seçilen müşterinin bilgisi burada değiştiyse kaydı da güncellenir.
-                    var k = Uygulama.S.Musteriler.Listele().FirstOrDefault(x => x.Id == KayitFormu.Id(m)) ?? new Musteri();
+                    // Adres kontrolü kayıt öncesi yapılır; hata halinde veritabanında adressiz artık müşteri kalmaz.
+                    if (string.IsNullOrWhiteSpace(ad.Text)) throw new IsKuraliHatasi("Müşteri adı boş bırakılamaz.");
+                    if (string.IsNullOrWhiteSpace(adres.Text)) throw new IsKuraliHatasi("Paket servis için müşteri adresi zorunludur.");
+
+                    var secilen = musteriler.FirstOrDefault(x => x.Id == KayitFormu.Id(m));
+                    // Kayıtlı müşteriden farklı bir isim yazıldıysa eski kaydı ezmek yerine yeni müşteri oluşturulur.
+                    var k = (secilen != null && string.Equals(secilen.Ad, ad.Text.Trim(), StringComparison.OrdinalIgnoreCase))
+                        ? secilen
+                        : new Musteri();
                     k.Ad = ad.Text; k.Telefon = tel.Text; k.Adres = adres.Text;
                     Uygulama.S.Musteriler.Kaydet(k);
+                    if (!musteriler.Any(x => x.Id == k.Id)) musteriler.Add(k);
                     m.EditValue = k.Id;
                     id = Uygulama.S.Adisyonlar.PaketAc(AdisyonTuru.Paket, k.Id, not.Text);
                 }, "Devam")) return;
