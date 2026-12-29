@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 using DevExpress.XtraEditors;
-using DevExpress.XtraGrid.Views.Grid;
 using Restoran.Core.Modeller;
 using Restoran.Core.Servisler;
 using Restoran.UI.Araclar;
@@ -13,17 +13,9 @@ using Restoran.UI.Fisler;
 namespace Restoran.UI.Formlar
 {
     /// <summary>Sipariş ekranı. Solda menü karoları, sağda adisyon.</summary>
-    internal class SiparisFormu : XtraForm
+    internal partial class SiparisFormu : XtraForm
     {
         private readonly int _id;
-        private readonly TileControl _urunler = Karo.Kontrol(120);
-        private readonly FlowLayoutPanel _kategoriler = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8) };
-        private readonly TextEdit _ara = new TextEdit { Width = 260, Margin = new Padding(4, 8, 4, 4) };
-        private readonly SpinEdit _adet = new SpinEdit { Width = 90, Margin = new Padding(4, 8, 4, 4) };
-        private readonly GridView _satirlar;
-        private readonly LabelControl _baslik = Arayuz.Etiket("", 13, true);
-        private readonly LabelControl _toplam = Arayuz.Etiket("", 18, true);
-        private readonly LabelControl _detay = Arayuz.Etiket("", 9);
         private readonly List<Urun> _menu;
         private readonly List<Kategori> _kategoriListesi;
         private readonly Dictionary<int, Color> _kategoriRenkleri;
@@ -41,17 +33,65 @@ namespace Restoran.UI.Formlar
                 Arayuz.Dene(() => Uygulama.S.Adisyonlar.IptalEt(adisyonId, null));
         }
 
+        /// <summary>Visual Studio Form Designer için parametresiz kurucu.</summary>
+        public SiparisFormu()
+        {
+            InitializeComponent();
+        }
+
         private SiparisFormu(int id)
         {
             _id = id;
+            InitializeComponent();
+            TabloVeIkonlariHazirla();
+            OlaylariBagla();
+            if (LicenseManager.UsageMode == LicenseUsageMode.Designtime) return;
+
             _menu = Uygulama.S.Urunler.Listele();
             _kategoriListesi = Uygulama.S.Urunler.Kategoriler();
             _kategoriRenkleri = _kategoriListesi.ToDictionary(k => k.Id, k => ColorTranslator.FromHtml(k.Renk));
-            Text = "Sipariş";
-            WindowState = FormWindowState.Maximized;
-            MinimumSize = new Size(1100, 700);
-            StartPosition = FormStartPosition.CenterParent;
-            KeyPreview = true;
+
+            btnIkram.Visible = Uygulama.S.Yetkili(Izin.IndirimVeIkram);
+            btnIndirim.Visible = Uygulama.S.Yetkili(Izin.IndirimVeIkram);
+            btnOdeme.Visible = Uygulama.S.Yetkili(Izin.OdemeAl);
+
+            KategoriEkle(new Kategori { Id = 0, Ad = "Tümü", Renk = "#64748B" });
+            foreach (var k in _kategoriListesi) KategoriEkle(k);
+
+            Load += (s, e) => { bol.SplitterPosition = Math.Max(460, bol.Width - 540); UrunleriCiz(); Yenile(); };
+        }
+
+        private void TabloVeIkonlariHazirla()
+        {
+            Arayuz.Kolon(_satirlar, "Adet", "Adet", "0.##", 50);
+            Arayuz.Kolon(_satirlar, "UrunAd", "Ürün", null, 170);
+            Arayuz.Kolon(_satirlar, "Notu", "Not", null, 90);
+            Arayuz.Kolon(_satirlar, "Durum", "Durum", null, 95);
+            Arayuz.Kolon(_satirlar, "Tutar", "Tutar", "n2", 80);
+
+            Ikon(btnAdet, "duzenle");
+            Ikon(btnNot, "not");
+            Ikon(btnSatirIptal, "sil");
+            Ikon(btnIkram, "hediye");
+            Ikon(btnIndirim, "indirim");
+            Ikon(btnMusteri, "musteri");
+            Ikon(btnTasi, "tasi");
+            Ikon(btnBirlestir, "masa");
+            Ikon(btnYazdir, "yazdir");
+            Ikon(btnAdisyonIptal, "sil");
+            Ikon(btnServis, "tamam");
+            Ikon(btnGonder, "gonder", "#FFFFFF");
+            Ikon(btnOdeme, "kasa", "#FFFFFF");
+        }
+
+        private static void Ikon(SimpleButton b, string ad, string renk = "#64748B")
+        {
+            b.ImageOptions.SvgImage = Ikonlar.Al(ad, renk);
+            b.ImageOptions.SvgImageSize = new Size(20, 20);
+        }
+
+        private void OlaylariBagla()
+        {
             KeyDown += (s, e) =>
             {
                 if (e.KeyCode == Keys.F5) Gonder();
@@ -59,34 +99,14 @@ namespace Restoran.UI.Formlar
                 else if (e.KeyCode == Keys.Escape) Close();
             };
 
-            var bol = new SplitContainerControl { Dock = DockStyle.Fill, FixedPanel = SplitFixedPanel.Panel2 };
-            Controls.Add(bol);
-
-            // ---- Sol: menü ----
-            _adet.Properties.MinValue = 0.5m;
-            _adet.Properties.MaxValue = 999;
-            _adet.Properties.Increment = 1;
-            _adet.Value = 1;
-            _ara.Properties.NullValuePrompt = "Ürün ara veya barkod okut";
             _ara.EditValueChanged += (s, e) => UrunleriCiz();
             _ara.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.Handled = true; Barkod(); } };
-            _urunler.ShowGroupText = false;
             _urunler.ItemClick += (s, e) => UrunEkle((int)e.Item.Tag);
-            KategoriEkle(new Kategori { Id = 0, Ad = "Tümü", Renk = "#64748B" });
-            foreach (var k in _kategoriListesi) KategoriEkle(k);
-            bol.Panel1.Controls.Add(_urunler);
-            bol.Panel1.Controls.Add(_kategoriler);
-            bol.Panel1.Controls.Add(Arayuz.Serit(_ara, Arayuz.Etiket("Adet"), _adet));
 
-            // ---- Sağ: adisyon ----
-            _satirlar = Arayuz.Tablo(bol.Panel2, false);
-            Arayuz.Kolon(_satirlar, "Adet", "Adet", "0.##", 50);
-            Arayuz.Kolon(_satirlar, "UrunAd", "Ürün", null, 170);
-            Arayuz.Kolon(_satirlar, "Notu", "Not", null, 90);
-            Arayuz.Kolon(_satirlar, "Durum", "Durum", null, 95);
-            Arayuz.Kolon(_satirlar, "Tutar", "Tutar", "n2", 80);
             _satirlar.CustomColumnDisplayText += (s, e) =>
             {
+                if (e.Value is Enum) { e.DisplayText = Arayuz.Yazi((Enum)e.Value); return; }
+                if (e.Value is bool) { e.DisplayText = (bool)e.Value ? "Evet" : "Hayır"; return; }
                 if (e.Column.FieldName != "Tutar" || e.ListSourceRowIndex < 0) return;
                 var liste = _satirlar.DataSource as List<AdisyonKalem>;
                 if (liste != null && e.ListSourceRowIndex < liste.Count && liste[e.ListSourceRowIndex].Ikram) e.DisplayText = "İkram";
@@ -99,38 +119,20 @@ namespace Restoran.UI.Formlar
                 else if (k.Durum == KalemDurum.Yeni) e.Appearance.FontStyleDelta = FontStyle.Bold;
             };
 
-            bol.Panel2.Controls.Add(Arayuz.Serit(_baslik));
-            var alt = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(6) };
-            alt.Controls.Add(_toplam);
-            alt.SetFlowBreak(_toplam, true);
-            alt.Controls.Add(_detay);
-            alt.SetFlowBreak(_detay, true);
-            var islemDugmeleri = new List<Control>
-            {
-                Dugme("Adet", "duzenle", AdetDegistir), Dugme("Not", "not", NotYaz), Dugme("Satır iptal", "sil", SatirIptal)
-            };
-            if (Uygulama.S.Yetkili(Izin.IndirimVeIkram))
-            {
-                islemDugmeleri.Add(Dugme("İkram", "hediye", Ikram));
-                islemDugmeleri.Add(Dugme("İndirim", "indirim", Indirim));
-            }
-            islemDugmeleri.AddRange(new Control[]
-            {
-                Dugme("Müşteri", "musteri", Musteri), Dugme("Masa taşı", "tasi", Tasi), Dugme("Birleştir", "masa", Birlestir),
-                Dugme("Yazdır", "yazdir", () => Fis.Adisyon(_id)), Dugme("Adisyon iptal", "sil", AdisyonIptal),
-                Dugme("Servis edildi", "tamam", ServisEt)
-            });
-            alt.Controls.AddRange(islemDugmeleri.ToArray());
-            alt.SetFlowBreak(alt.Controls[alt.Controls.Count - 1], true);
-            alt.Controls.Add(Arayuz.Dugme("Mutfağa gönder (F5)", "gonder", Gonder, Arayuz.Turuncu, 238, 56));
-            if (Uygulama.S.Yetkili(Izin.OdemeAl))
-                alt.Controls.Add(Arayuz.Dugme("Ödeme al (F8)", "kasa", Odeme, Arayuz.Yesil, 238, 56));
-            bol.Panel2.Controls.Add(alt);
-
-            Load += (s, e) => { bol.SplitterPosition = Math.Max(460, bol.Width - 540); UrunleriCiz(); Yenile(); };
+            btnAdet.Click += (s, e) => AdetDegistir();
+            btnNot.Click += (s, e) => NotYaz();
+            btnSatirIptal.Click += (s, e) => SatirIptal();
+            btnIkram.Click += (s, e) => Ikram();
+            btnIndirim.Click += (s, e) => Indirim();
+            btnMusteri.Click += (s, e) => Musteri();
+            btnTasi.Click += (s, e) => Tasi();
+            btnBirlestir.Click += (s, e) => Birlestir();
+            btnYazdir.Click += (s, e) => Fis.Adisyon(_id);
+            btnAdisyonIptal.Click += (s, e) => AdisyonIptal();
+            btnServis.Click += (s, e) => ServisEt();
+            btnGonder.Click += (s, e) => Gonder();
+            btnOdeme.Click += (s, e) => Odeme();
         }
-
-        private static SimpleButton Dugme(string yazi, string ikon, Action is_) => Arayuz.Dugme(yazi, ikon, is_, null, 122, 40);
 
         private void KategoriEkle(Kategori k)
         {
@@ -166,7 +168,7 @@ namespace Restoran.UI.Formlar
         {
             var a = A.Getir(_id);
             var kalemler = A.Kalemler(_id);
-            _satirlar.GridControl.DataSource = kalemler;
+            grdSatirlar.DataSource = kalemler;
             _baslik.Text = $"{a.Baslik}  #{a.Id}" + (a.MusteriAd == null ? "" : "  -  " + a.MusteriAd);
             _toplam.Text = $"{a.Kalan:n2} ₺";
             var parca = new List<string> { $"Ara toplam {a.AraToplam:n2}" };
