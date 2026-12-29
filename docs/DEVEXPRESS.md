@@ -38,3 +38,7 @@ v.Columns.AddVisible("Fiyat", "Fiyat");    // Urun.Fiyat özelliğini gösteren 
 ## Standart Windows Forms ile fark
 
 `DataGridView` ile arama kutusu, gruplama, alt toplam ve Excel çıktısını elle yazmak gerekirdi. `GridView`'da bunlar birer ayar satırıdır.
+
+## Form Designer yapısı
+
+Ana formlar (`GirisFormu`, `OdemeFormu`, `SiparisFormu`, `AnaForm`) Visual Studio Form Designer uyumlu olarak `*.cs` ve `*.Designer.cs` parçalarına ayrılmıştır. Tasarım zamanında veritabanı çağrısı yapılmaması için `LicenseManager.UsageMode == LicenseUsageMode.Designtime` kontrolü kullanılır.

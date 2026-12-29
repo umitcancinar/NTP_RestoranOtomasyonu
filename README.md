@@ -40,7 +40,7 @@ C# (.NET 10, Windows Forms), DevExpress ve SQLite ile yazılmış, internetsiz �
 ```
 src/Restoran.Core    Modeller, SQLite erişimi, iş kuralları (DevExpress bilmez)
 src/Restoran.UI      DevExpress ekranları
-tests/               Çekirdek katmanın 17 testi
+tests/               Çekirdek katmanın 18 testi
 docs/                DevExpress açıklaması ve sunum notları
 ```
 
