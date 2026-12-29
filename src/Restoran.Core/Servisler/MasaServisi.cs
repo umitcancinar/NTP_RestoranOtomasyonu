@@ -84,6 +84,8 @@ namespace Restoran.Core.Servisler
             if (r.Kisi < 1) throw new IsKuraliHatasi("Kişi sayısı en az 1 olmalı.");
             _s.Vt.Islem(o =>
             {
+                if (o.Sayi("SELECT COUNT(*) FROM masa WHERE id = @MasaId AND aktif = 1", new { r.MasaId }) == 0)
+                    throw new IsKuraliHatasi("Seçilen masa bulunamadı veya pasif.");
                 var cakisan = r.Durum == RezervasyonDurum.Bekliyor ? o.Sayi(
                     @"SELECT COUNT(*) FROM rezervasyon WHERE masa_id = @MasaId AND durum = 1 AND id <> @Id
                       AND tarih > @bas AND tarih < @bit",

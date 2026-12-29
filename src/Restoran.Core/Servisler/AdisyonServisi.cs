@@ -244,6 +244,8 @@ namespace Restoran.Core.Servisler
             {
                 var a = AcikGetir(o, adisyonId);
                 if (a.Tur != AdisyonTuru.Masa) throw new IsKuraliHatasi("Yalnızca masa adisyonu taşınabilir.");
+                if (o.Sayi("SELECT COUNT(*) FROM masa WHERE id = @yeniMasaId AND aktif = 1", new { yeniMasaId }) == 0)
+                    throw new IsKuraliHatasi("Hedef masa bulunamadı veya pasif.");
                 if (o.Sayi("SELECT COUNT(*) FROM adisyon WHERE masa_id = @yeniMasaId AND durum = 1", new { yeniMasaId }) > 0)
                     throw new IsKuraliHatasi("Hedef masa dolu. Birleştirmeyi kullanın.");
                 o.Calistir("UPDATE adisyon SET masa_id = @yeniMasaId WHERE id = @adisyonId", new { yeniMasaId, adisyonId });
@@ -261,7 +263,8 @@ namespace Restoran.Core.Servisler
                 var k = AcikGetir(o, kaynakId);
                 var h = AcikGetir(o, hedefId);
                 if (k.Tur != AdisyonTuru.Masa || h.Tur != AdisyonTuru.Masa) throw new IsKuraliHatasi("Yalnızca masalar birleştirilebilir.");
-                if (k.Indirim > 0 || h.Indirim > 0) throw new IsKuraliHatasi("Önce indirimleri kaldırın, birleştirdikten sonra yeniden uygulayın.");
+                if (k.IndirimYuzde > 0 || k.IndirimTutar > 0 || h.IndirimYuzde > 0 || h.IndirimTutar > 0)
+                    throw new IsKuraliHatasi("Önce indirimleri kaldırın, birleştirdikten sonra yeniden uygulayın.");
                 var p = new { kaynakId, hedefId };
                 o.Calistir("UPDATE adisyon_kalem SET adisyon_id = @hedefId WHERE adisyon_id = @kaynakId", p);
                 o.Calistir("UPDATE odeme SET adisyon_id = @hedefId WHERE adisyon_id = @kaynakId", p);
@@ -373,6 +376,7 @@ namespace Restoran.Core.Servisler
             {
                 var a = Getir(o, adisyonId);
                 if (a.Tur != AdisyonTuru.Paket || a.Durum == AdisyonDurum.Iptal) throw new IsKuraliHatasi("Bu bir paket siparişi değil.");
+                if (a.PaketDurum == PaketDurum.TeslimEdildi) throw new IsKuraliHatasi("Bu paket zaten teslim edilmiş.");
                 if (Kalemler(o, adisyonId).Any(k => k.Durum < KalemDurum.Hazir)) throw new IsKuraliHatasi("Mutfakta bekleyen ürün var.");
                 o.Calistir("UPDATE adisyon SET paket_durum = 2, kurye = @kurye WHERE id = @adisyonId", new { kurye = Sistem.Zorunlu(kurye, "Kurye"), adisyonId });
             });
@@ -385,6 +389,8 @@ namespace Restoran.Core.Servisler
             {
                 var a = Getir(o, adisyonId);
                 if (a.Tur == AdisyonTuru.Masa) throw new IsKuraliHatasi("Bu bir paket siparişi değil.");
+                if (a.Durum == AdisyonDurum.Iptal) throw new IsKuraliHatasi("İptal edilmiş sipariş teslim edilemez.");
+                if (a.PaketDurum == PaketDurum.TeslimEdildi) throw new IsKuraliHatasi("Bu sipariş zaten teslim edilmiş.");
                 if (a.Durum == AdisyonDurum.Acik) throw new IsKuraliHatasi("Önce ödemeyi alın.");
                 if (Kalemler(o, adisyonId).Any(k => k.Durum < KalemDurum.Hazir)) throw new IsKuraliHatasi("Mutfakta bekleyen ürün var.");
                 o.Calistir("UPDATE adisyon SET paket_durum = 3 WHERE id = @adisyonId", new { adisyonId });
