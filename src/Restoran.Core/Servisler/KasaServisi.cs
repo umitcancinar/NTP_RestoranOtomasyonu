@@ -43,7 +43,14 @@ namespace Restoran.Core.Servisler
         private GunSonu Hesapla(Oturum o, decimal acilisNakit)
         {
             // İki gün sonu arası boşluk ya da çakışma olmasın diye başlangıç, bir öncekinin bitişidir.
-            var son = o.Skaler("SELECT MAX(bitis) FROM gun_sonu") ?? o.Skaler("SELECT MIN(acilis) FROM adisyon");
+            // İlk gün sonunda gider veya tahsilat ilk adisyondan önce girilmiş olabilir; tüm kayıtların en erkeni alınır.
+            var son = o.Skaler("SELECT MAX(bitis) FROM gun_sonu") ?? o.Skaler(
+                @"SELECT MIN(t) FROM (
+                    SELECT MIN(acilis) AS t FROM adisyon
+                    UNION ALL SELECT MIN(tarih) FROM gider
+                    UNION ALL SELECT MIN(tarih) FROM cari_hareket
+                    UNION ALL SELECT MIN(tarih) FROM odeme
+                  ) WHERE t IS NOT NULL");
             var g = new GunSonu { AcilisNakit = acilisNakit, Bitis = _s.Saat() };
             g.Baslangic = son == null ? g.Bitis.Date
                 : DateTime.ParseExact(son.ToString(), Oturum.TarihBicimi, System.Globalization.CultureInfo.InvariantCulture);
