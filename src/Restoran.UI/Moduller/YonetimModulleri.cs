@@ -59,14 +59,25 @@ namespace Restoran.UI.Moduller
 
                 // Reçete: satır eklenip düzenlenebilen GridControl, malzeme kolonu açılır liste.
                 var recete = new BindingList<ReceteSatiri>(u.Id == 0 ? new List<ReceteSatiri>() : Uygulama.S.Urunler.Recete(u.Id));
+                var malzemeler = Uygulama.S.Stok.Listele();
                 var panel = f.Ekle("Reçete (1 porsiyon). Son satıra yazarak ekleyin, silmek için Delete.", new PanelControl(), 190);
                 var v = Arayuz.Tablo(panel, false);
-                var liste = new RepositoryItemLookUpEdit { DataSource = Uygulama.S.Stok.Listele(), ValueMember = "Id", DisplayMember = "Ad", NullText = "" };
+                var liste = new RepositoryItemLookUpEdit { DataSource = malzemeler, ValueMember = "Id", DisplayMember = "Ad", NullText = "" };
                 liste.Columns.Add(new LookUpColumnInfo("Ad", "Malzeme"));
                 liste.Columns.Add(new LookUpColumnInfo("Birim", "Birim"));
                 v.GridControl.RepositoryItems.Add(liste);
-                Arayuz.Kolon(v, "MalzemeId", "Malzeme", null, 260).ColumnEdit = liste;
-                Arayuz.Kolon(v, "Miktar", "Miktar", "0.####", 100);
+                Arayuz.Kolon(v, "MalzemeId", "Malzeme", null, 230).ColumnEdit = liste;
+                Arayuz.Kolon(v, "Miktar", "Miktar", "0.####", 90);
+                var birimKol = Arayuz.Kolon(v, "Birim", "Birim", null, 70);
+                birimKol.OptionsColumn.AllowEdit = false;
+                birimKol.OptionsColumn.ReadOnly = true;
+                v.CellValueChanged += (s, e) =>
+                {
+                    if (e.Column.FieldName != "MalzemeId") return;
+                    var satir = v.GetRow(e.RowHandle) as ReceteSatiri;
+                    if (satir != null) satir.Birim = malzemeler.FirstOrDefault(x => x.Id == satir.MalzemeId)?.Birim;
+                    v.RefreshRow(e.RowHandle);
+                };
                 v.OptionsBehavior.Editable = true;
                 v.OptionsView.NewItemRowPosition = NewItemRowPosition.Bottom;
                 v.KeyDown += (s, e) => { if (e.KeyCode == Keys.Delete) v.DeleteSelectedRows(); };
@@ -351,7 +362,7 @@ namespace Restoran.UI.Moduller
             _telefon.Text = a.Oku(AyarServisi.Telefon);
             _not.Text = a.Oku(AyarServisi.FisNotu);
             _koyu.Checked = a.Oku(AyarServisi.KoyuTema) == "1";
-            _mutfakFisi.Checked = a.Oku("mutfak_fisi") == "1";
+            _mutfakFisi.Checked = a.Oku(AyarServisi.MutfakFisi) == "1";
             MasalariYenile();
         }
 
@@ -367,7 +378,7 @@ namespace Restoran.UI.Moduller
                 a.Yaz(AyarServisi.Telefon, _telefon.Text.Trim());
                 a.Yaz(AyarServisi.FisNotu, _not.Text.Trim());
                 a.Yaz(AyarServisi.KoyuTema, _koyu.Checked ? "1" : "0");
-                a.Yaz("mutfak_fisi", _mutfakFisi.Checked ? "1" : "0");
+                a.Yaz(AyarServisi.MutfakFisi, _mutfakFisi.Checked ? "1" : "0");
             })) return;
             Program.TemaUygula(_koyu.Checked);
             Arayuz.Bilgi("Ayarlar kaydedildi.");
@@ -376,7 +387,8 @@ namespace Restoran.UI.Moduller
         private void YeniSalon()
         {
             var ad = KayitFormu.MetinSor("Yeni salon", "Salon adı");
-            if (ad != null) Arayuz.Dene(() => Uygulama.S.Masalar.SalonKaydet(new Salon { Ad = ad, Sira = Uygulama.S.Masalar.Salonlar().Count }));
+            if (ad != null && Arayuz.Dene(() => Uygulama.S.Masalar.SalonKaydet(new Salon { Ad = ad, Sira = Uygulama.S.Masalar.Salonlar().Count })))
+                MasalariYenile();
         }
 
         private void MasaDuzenle(Masa m)
@@ -407,8 +419,15 @@ namespace Restoran.UI.Moduller
                 {
                     if (string.Equals(Path.GetFullPath(d.FileName), Uygulama.VeriDosyasi, StringComparison.OrdinalIgnoreCase))
                     { Arayuz.Bilgi("Çalışan veritabanının üstüne yedek alınamaz."); return; }
-                    Uygulama.S.Ayarlar.Yedekle(d.FileName);
-                    Arayuz.Bilgi("Yedek alındı.");
+                    try
+                    {
+                        Uygulama.S.Ayarlar.Yedekle(d.FileName);
+                        Arayuz.Bilgi("Yedek alındı.");
+                    }
+                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                    {
+                        XtraMessageBox.Show("Yedek alınamadı: " + ex.Message, "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    }
                 }
         }
 
@@ -418,7 +437,10 @@ namespace Restoran.UI.Moduller
             {
                 if (d.ShowDialog() != DialogResult.OK) return;
                 if (!Arayuz.Sor("Şu anki veriler seçilen yedekle değiştirilecek. Mevcut hali de ayrıca yedeklenir. Devam edilsin mi?")) return;
+                var ana = FindForm() as Restoran.UI.Formlar.AnaForm;
+                ana?.ZamanlayiciDurdur();
                 if (Arayuz.Dene(() => Uygulama.YedektenDon(d.FileName))) Application.Restart();
+                else ana?.ZamanlayiciBaslat();
             }
         }
     }

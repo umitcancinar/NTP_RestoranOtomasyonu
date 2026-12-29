@@ -114,10 +114,13 @@ namespace Restoran.UI.Formlar
             Arayuz.Dene(m.Yenile);
         }
 
+        public void ZamanlayiciDurdur() => _zamanlayici.Stop();
+        public void ZamanlayiciBaslat() => _zamanlayici.Start();
+
         /// <summary>5 saniyede bir canlı ekranları yeniler ve yeni hazır olan yemekleri bildirir.</summary>
         private void Tazele()
         {
-            if (_acik != null && _acik.Canli && CanFocus) _acik.Yenile();
+            if (_acik != null && _acik.Canli && ActiveForm == this) _acik.Yenile();
             if (!Uygulama.S.Yetkili(Izin.SiparisAl)) return;
 
             var hazir = Uygulama.S.Mutfak.Bekleyenler().Where(k => k.Durum == KalemDurum.Hazir).ToList();
