@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>RestoranOtomasyonu</AssemblyName>
+    <RootNamespace>Restoran.UI</RootNamespace>
+    <Version>1.0.0</Version>
+    <Product>Restoran Otomasyonu</Product>
+    <SatelliteResourceLanguages>tr;en</SatelliteResourceLanguages>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- WFO1000 tasarımcı içindir; ekranlar kodla kurulduğu için gerekmez -->
+    <NoWarn>$(NoWarn);WFO1000</NoWarn>
+    <DevExpressSurum>26.1.6</DevExpressSurum>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Restoran.Core\Restoran.Core.csproj" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.0" />
+    <PackageReference Include="DevExpress.Win" Version="$(DevExpressSurum)" />
+    <PackageReference Include="DevExpress.Win.Charts" Version="$(DevExpressSurum)" />
+    <PackageReference Include="DevExpress.Win.Reporting" Version="$(DevExpressSurum)" />
+  </ItemGroup>
+</Project>
