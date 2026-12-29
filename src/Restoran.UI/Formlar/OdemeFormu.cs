@@ -61,13 +61,15 @@ namespace Restoran.UI.Formlar
             Arayuz.Kolon(_odemeler, "Tarih", "Saat", "HH:mm");
             Arayuz.Kolon(_odemeler, "PersonelAd", "Alan");
 
-            var geri = Arayuz.Dugme("Seçili ödemeyi geri al", "sil", GeriAl, null, 220);
-            geri.SetBounds(24, 552, 220, 44);
-            var yazdir = Arayuz.Dugme("Yazdır", "yazdir", () => Fis.Adisyon(_id));
-            yazdir.SetBounds(320, 552, 130, 44);
-            var kapat = Arayuz.Dugme("Kapat", null, Close);
-            kapat.SetBounds(464, 552, 130, 44);
-            Controls.AddRange(new Control[] { geri, yazdir, kapat });
+            var geri = Arayuz.Dugme("Ödemeyi geri al", "sil", GeriAl, null, 180);
+            geri.SetBounds(24, 552, 180, 44);
+            var musteri = Arayuz.Dugme("Müşteri", "musteri", MusteriBagla, null, 120);
+            musteri.SetBounds(214, 552, 120, 44);
+            var yazdir = Arayuz.Dugme("Yazdır", "yazdir", () => Fis.Adisyon(_id), null, 120);
+            yazdir.SetBounds(344, 552, 120, 44);
+            var kapat = Arayuz.Dugme("Kapat", null, Close, null, 120);
+            kapat.SetBounds(474, 552, 120, 44);
+            Controls.AddRange(new Control[] { geri, musteri, yazdir, kapat });
             Load += (s, e) => Yenile();
         }
 
@@ -121,6 +123,16 @@ namespace Restoran.UI.Formlar
                 return;
             }
             if (_kisi.Value > 1) _kisi.Value -= 1;   // Bir kişi ödedi, kalan kişiler için yeniden böl
+            Yenile();
+        }
+
+        private void MusteriBagla()
+        {
+            using (var f = new KayitFormu("Müşteri bağla"))
+            {
+                var m = f.Secim("Müşteri", Uygulama.S.Musteriler.Listele(), Uygulama.S.Adisyonlar.Getir(_id).MusteriId);
+                f.Ac(() => Uygulama.S.Adisyonlar.MusteriBagla(_id, KayitFormu.Id(m) == 0 ? (int?)null : KayitFormu.Id(m)));
+            }
             Yenile();
         }
 
